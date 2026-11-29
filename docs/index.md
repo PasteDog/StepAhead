@@ -12,182 +12,166 @@ title: StepAhead User Guide
 
 # StepAhead: Predictive Foot Placement
 
-StepAhead places a character's feet on the real ground *before* they land. Most foot IK reacts to the ground under the foot. StepAhead knows where each foot will land next, because that spot is baked into your animations, and moves the swinging foot toward the ground there as the step progresses. On stairs, slopes and ledges the foot rises or drops in time, instead of snapping at contact.
+Most foot IK reacts to the ground under the foot. StepAhead bakes where each foot lands next into your animations and moves the swinging foot onto that ground as it steps, so on stairs, slopes and ledges the foot rises or drops in time instead of snapping at contact.
 
-Supported engine versions: Unreal Engine 5.4 and 5.8. Platform: Windows (Win64).
+Unreal Engine 5.4 and 5.8, Windows.
 
-## At a glance
+- **Three step setup**
+	- bake the animations 
+	- add the PredictiveFootPlacement component in your Character Blueprint
+	- add the PredictiveFootPlacement node before your leg IK in the Animation Graph
+- **Few traces** 
+	- each predicted landing location is traced once and reused
+- **Works with everything** 
+	- blend spaces, montages, layered blends and motion matching blend the predictions with the pose
 
-- **Set up in three steps:** bake your animations, add one component, add one node before your leg IK. No curves to author, no markers to place, no new IK rig. The defaults work for typical locomotion. See [Quick start](#quick-start).
-- **Few traces:** each foot's landing spot is traced once and reused, instead of every foot every frame. See [Few traces](#few-traces).
-- **Blends with everything:** the predictions are baked into the animations, so blend spaces, montages, layered blends and motion matching blend them with the pose.
-
-## Contents
-
-1. [At a glance](#at-a-glance)
-2. [How it works](#how-it-works)
-3. [Quick start](#quick-start)
-4. [Baking your animations](#baking-your-animations)
-5. [The Predictive Foot Placement component](#the-predictive-foot-placement-component)
-6. [Placing the feet: AnimBP, Control Rig or Blueprint](#placing-the-feet)
-7. [Settings reference](#settings-reference)
-8. [Runtime functions](#runtime-functions)
-9. [Debugging](#debugging)
-10. [Performance](#performance) ([Few traces](#few-traces))
-11. [Troubleshooting](#troubleshooting)
-12. [Limitations](#limitations)
+[Quick start](#quick-start) · [Baking](#baking) · [Component](#component) · [Placing the feet](#placing-the-feet) · [Settings](#settings) · [Functions](#functions) · [Debugging](#debugging) · [Performance](#performance) · [Troubleshooting](#troubleshooting) · [Limitations](#limitations)
 
 ## How it works
 
-**The bake (editor)** finds where each foot is planted in every frame of an animation and writes three things into it:
+The editor bakes the predicted feet locations
 
-| Data | Name (default) | Meaning |
+| Data | Default name | Meaning |
 |---|---|---|
-| Bone | `nextstep_<foot>` | Where the foot is planted now, or will be planted next, relative to the character. |
-| Curve | `Planted_<foot>` | 1 while the foot is planted, 0 in the air. |
-| Curve | `StepProgress_<foot>` | 0 while planted, rising to 1 when the foot lands. |
+| Bone | `nextstep_<foot>` | Where the foot is planted now or lands next |
+| Curve | `Planted_<foot>` | 1 planted, 0 in the air |
+| Curve | `StepProgress_<foot>` | how far away we are from the next foot placement 0 previous placement, 1 next placement|
 
-The bone is added to your skeletal mesh as a leaf bone.
-
-**The runtime (game):** the *Predictive Foot Placement* component traces the ground under the baked bones. The *Predictive Foot Placement* node (AnimBP or Control Rig) moves each foot's IK target from the ground it lifted off toward the ground it will land on, by its step progress. Your leg IK solves the legs to those targets.
+At runtime the **Predictive Foot Placement** component traces the ground under the `nextstep_*` bones. The **Predictive Foot Placement** node moves each IK target from the lift-off ground to the landing ground by step progress.
 
 ## Quick start
 
-The bake runs once per skeleton; each character then needs steps 2 and 3. These steps use the UE5 mannequin (`SKM_Manny` / `SKM_Quinn`, feet `foot_l` / `foot_r`, IK targets `ik_foot_l` / `ik_foot_r`); use your own names if they differ.
+Bake once per skeleton, then set up per character. Names below are the UE5 mannequin.
 
-1. **Bake.** Make sure your looping cycles have [Loop](#looping-animations) on. Open **Tools → StepAhead** and add one rule per foot:
-   - **Skeletal Mesh**: `SKM_Manny`.
-   - **Foot Bone Name**: `foot_l` in one rule, `foot_r` in the other.
-   - **Folder**: the folder with your locomotion animations.
+1. **Bake** turn [Loop](#looping-animations) on for looping anims. In **Tools → StepAhead** add one rule per foot with **Skeletal Mesh** `SKM_Manny`, **Foot Bone Name** `foot_l` or `foot_r` and **Folder** your locomotion folder. Click **Bake Next Steps** and save. **Save to Project Settings** bakes future imports
+2. **Component** add **Predictive Foot Placement** to the character. Under **Feet** add `foot_l` → `ik_foot_l` and `foot_r` → `ik_foot_r`. Optional **Pelvis Bone** `pelvis`
 
-   Click **Bake Next Steps**, then save the changed animations and meshes. **Save to Project Settings** bakes new animations on import from then on.
-2. **Add the component.** Add a **Predictive Foot Placement** component to your character Blueprint. Under **Feet**, add **Foot Bone** `foot_l` / **Target Bone** `ik_foot_l` and `foot_r` / `ik_foot_r`. Optionally set **Pelvis Bone** to `pelvis`.
+   <img src="https://pastedog.github.io/StepAhead/images/predictivefootplacement-component-add.jpg" alt="The Add Component menu with Predictive Foot Placement under StepAhead" width="25%"> <img src="https://pastedog.github.io/StepAhead/images/predictivefootplacement-component-feet-details.jpg" alt="The Feet list with foot_l / ik_foot_l and foot_r / ik_foot_r" width="73%">
+ 
+3. In the AnimGraph add **Predictive Foot Placement** after locomotion, then leg IK to the `ik_foot_*` bones
 
-   ![The Add Component menu with Predictive Foot Placement under StepAhead](https://pastedog.github.io/StepAhead/images/predictivefootplacement-component-add.jpg)
+   ![AnimGraph: Local To Component, Predictive Foot Placement, Leg IK, Component To Local](https://pastedog.github.io/StepAhead/images/predictivefootplacement-animbp-setup.jpg)
 
-   ![The Feet list with foot_l / ik_foot_l and foot_r / ik_foot_r](https://pastedog.github.io/StepAhead/images/predictivefootplacement-component-feet-details.jpg)
-3. **Place the feet.** In the AnimGraph, add **Predictive Foot Placement** after your locomotion pose, followed by your leg IK (e.g. **Two Bone IK** or **Leg IK**) to the `ik_foot_*` bones.
-4. **Test.** Walk up stairs and slopes. `a.StepAhead.Debug.All 1` shows what is traced.
+4. **Test** on stairs and rubble with `a.StepAhead.Debug.All 1`
 
-Every other setting is optional tuning.
+Everything else is optional tuning based on your unique setup/game
 
-## Baking your animations
+## Baking
 
-### The StepAhead panel
+### Rules
 
-**Tools → StepAhead** holds a list of **rules**, usually one per foot. Each rule bakes one foot into the animations of one skeleton:
+**Tools → StepAhead** holds one rule per foot.
 
 | Setting | Meaning |
 |---|---|
-| Enabled | Whether **Bake Next Steps** runs this rule. |
-| Skeletal Mesh | The mesh the prediction bone is added to; animations of its skeleton are baked. |
-| Add To All Compatible Meshes | Also add the bone to every other mesh of the skeleton (e.g. Manny and Quinn). On by default. |
-| Foot Bone Name | The foot to predict. |
-| Next Step Bone Name | The prediction bone's name. None: `nextstep_<foot>`. |
-| Parent Bone Name | The prediction bone's parent. None: the root. |
-| Folder | Only bake animations in this folder. Empty: all folders. |
-| Plant Settings | How plants are detected (see below). |
-| Planted Curve Name / Step Progress Curve Name | None: `Planted_<foot>` / `StepProgress_<foot>`. |
+| Enabled | If this rule needs to be applied |
+| Skeletal Mesh | Which Skeletal mesh you want to add the prediction bones to |
+| Add To All Compatible Meshes | Also add the prediction bone to other meshes with the same skeleton. |
+| Foot Bone Name | Foot to predict |
+| Next Step Bone Name | Name of prediction bone, if none auto names it: `nextstep_<foot>` |
+| Parent Bone Name | Prediction bone's parent. None = root bone |
+| Folder | Which animations from project folder to bake. Empty = all animations |
+| Planted / Step Progress Curve Name | If left none sets name to: `Planted_<foot>` / `StepProgress_<foot>` |
 
 ![The StepAhead panel with one rule per foot on SKM_Manny](https://pastedog.github.io/StepAhead/images/stepahead-bake-animations-editor.jpg)
 
-*One rule per foot. The grey text after an empty name shows the name used.*
+*Grey text shows the name used when empty.*
 
-**Bake Next Steps** adds the prediction bone to the mesh(es) and skeleton (open editors of that skeleton close and reopen), then bakes every matching animation. You are asked before existing data is overwritten.
+**Bake Next Steps** adds the bone to the meshes and skeleton, then bakes the animations. It asks before overwriting. Every changed asset of the skeleton is marked dirty, so make sure you save if you are happy with the bake.
 
-Save the animations and meshes afterwards. Adding a bone marks every loaded animation of the skeleton as changed.
+> Back up or use source control before the first bake. It changes meshes, skeleton and animations.
 
-> **Tip:** Use source control or a backup before the first bake: it changes your meshes, skeleton and animations.
-
-### Plant detection settings
+### Plant detection
 
 | Setting | Default | Meaning |
 |---|---|---|
-| Height Tolerance | 3 cm | How far above its lowest point the foot still counts as on the floor. |
-| Max Ankle Height | 20 cm | A footstep whose lowest point is higher than this above the root is in the air, not a plant. |
-| Speed Threshold | 20 cm/s | The fastest horizontal foot speed that still counts as planted. |
-| Min Contact Frames | 2 | Shorter contacts are ignored. |
-| Step Progress Basis | Distance | Step progress rises with the foot's horizontal travel (Distance) or with time. |
+| Height Tolerance | 3 cm | Height above the lowest point still on the floor |
+| Max Ankle Height | 20 cm | Higher lowest point = in the air |
+| Speed Threshold | 20 cm/s | Fastest horizontal foot speed still planted (increase if not all footplants are found) |
+| Min Contact Frames | 2 | Shorter contacts ignored |
+| Step Progress Basis | Distance | Progress by horizontal travel or time (usually distance gives the better results) |
 
-Detection works on in-place and root motion animations, on flat ground, slopes and stairs. In clips where the foot never lands (jumps, falls), the bone follows the foot and both curves stay at 0.
+Works on in-place, root motion, flat, slopes, stairs and strafes. Feet that never land (jumps) bake the bone to follow the foot.
 
 ### Looping animations
 
-The bake reads each animation's **Loop** setting (Asset Details → Animation) to know the clip continues from its start. Without it, the step across the loop point gets no next plant and is predicted wrong. Turn **Loop** on for every looping cycle before baking, and bake again after changing it.
+The bake reads **Loop** (Asset Details → Animation). Without it the step across the loop point is predicted wrong. Turn it on before baking or rebake after changing it.
 
 ![Asset Details of a run cycle with Loop turned on](https://pastedog.github.io/StepAhead/images/animation-asset-setup.jpg)
 
-*A run cycle with **Loop** on. The timeline shows the baked curves: planted (rectangles) and step progress (ramps) per foot.*
+*Planted curves look like rectangles, step progress look like ramps.*
 
 ### Bake on import
 
-**Save to Project Settings** stores the panel's rules under **Project Settings → Plugins → StepAhead** (`Config/DefaultEditor.ini`). While **Bake On Import** is on, animations imported or reimported for a rule's skeleton and folder are baked automatically.
+**Save to Project Settings** stores the rules in **Project Settings → Plugins → StepAhead**. With **Bake On Import** on, imports and reimports for a matching rule bake/rebake automatically.
 
 ![Project Settings, Plugins, StepAhead: Bake On Import and the bake rules](https://pastedog.github.io/StepAhead/images/stepahead-project-settings.jpg)
 
-### Animations that suit the bake
+### Suitable animations
 
-Locomotion with clear foot plants: walks, jogs, runs, starts, stops, pivots and strafes. Each foot needs at least one plant in the clip.
+Locomotion with clear plants, each foot planted at least once. Animation speed should match in-game speed (root motion, distance matching or matched play rate), else predictions slide. See [Troubleshooting](#troubleshooting).
 
-StepAhead works best when the animation moves at the character's in-game speed: root motion, distance matching, or animations matched to the movement speed. Otherwise the predictions slide away from where the feet really land (see [Troubleshooting](#troubleshooting)).
+## Component
 
-## The Predictive Foot Placement component
+Add one in each character blueprint
 
-Add one per character. It uses the owner's first skeletal mesh (or **Mesh**), ticks after the mesh has animated, and is the only place the ground is traced. It:
-
-- **Traces only when a step moves:** a swinging foot's landing spot and the ground under a planted foot are traced once and reused until they move, so most frames trace nothing. See [Few traces](#few-traces).
-- **Blends to the animation off the ground** (jumping, falling, flying): **Only On Ground**.
-- **Ignores the predictions while the character is still turning**, since they point the wrong way: **Facing Check**.
-- **Leaves unreachable steps to the animation**, so a foot doesn't reach for a ledge the character won't climb: **Check Reachable**.
-- **Lifts the foot over obstacles between steps**, up to the Character Movement's **Max Step Height**, adding only what the animation's own swing doesn't clear: **Step Terrain**.
-- **Moves with moving ground** (lifts, moving platforms).
+- traces a landing spot once and reuses it ([Few traces](#few-traces))
+- **Only On Ground** blends out when the character is not on the ground
+- **Facing Check** turns off predictions while actively turning
+- **Check Reachable** leaves unreachable steps to the animation (could leave foot floating)
+- lifts the foot over obstacles between steps up to **Max Step Height**, only beyond the animation's own lift (**Step Terrain**)
+- follows moving platforms and lifts
 
 ## Placing the feet
 
-All three ways run the same placement code.
+A couple of options to update the foot IK bones
 
 ### AnimBP node
 
-**Predictive Foot Placement** (search "StepAhead" or "Predictive" in the AnimGraph) finds the component on the owning actor, or takes it from the hidden **Predictor** pin.
+**Predictive Foot Placement** if you leave the **Predictor** pin empty it finds the owner's foot placement component automagically.
 
-- Put it after the locomotion pose and before your leg IK, which must pull the feet to the target bones.
-- It moves each **Target Bone** by the ground height and tilt, and the **Pelvis Bone** (if set) down by the lowest foot.
-- The target bones must follow the feet in the animation, as the mannequin's `ik_foot_*` bones do. Otherwise, copy the foot bones onto them first (**Copy Bone**).
-- **Alpha** blends the whole effect.
+- Place after locomotion before your leg IK
+- Uses the given component's settings to calculate foot placement
+- Moves each **Target Bone** by added height and tilt and makes **Pelvis Bone** follow the lowest foot to avoid stretch
+- IK target bones must follow the feet `ik_foot_*` like standard unreal setup
+- **Alpha** blends the effect in or out
 
 ![AnimGraph: Local To Component, Predictive Foot Placement, Leg IK, Component To Local](https://pastedog.github.io/StepAhead/images/predictivefootplacement-animbp-setup.jpg)
 
-*Predictive Foot Placement in component space, followed by Leg IK.*
-
 ### Control Rig unit
 
-**Predictive Foot Placement** (category StepAhead) does the same in a Control Rig, in **Forward Solve** before the leg IK.
+**Predictive Foot Placement** in **Forward Solve** before leg IK.
 
-- **Import the curves.** A Control Rig only receives curves that exist in its hierarchy: import `Planted_*` and `StepProgress_*` from the skeleton's curve list (the bake adds them there). Without them every foot counts as planted, and the unit logs a warning.
-- **Propagate To Children** moves the target bones' children with them.
-- **Outputs:** **Valid** (component found, every foot placed), **Offsets** (height and tilt per foot, in the order of **Feet**), **Lowest Height** (for your own pelvis handling).
+- **Import the curves** `Planted_*` and `StepProgress_*` from the skeleton's curve list. Without them every foot stays planted and the unit warns
+- **Propagate To Children** moves the targets' children
+- Outputs **Valid**, **Offsets** per foot and **Lowest Height** for your own pelvis
 
 ![Control Rig: Predictive Foot Placement followed by Full Body IK with the ik_foot bones as effector targets](https://pastedog.github.io/StepAhead/images/predictivefootplacement-controlrig-setup.jpg)
 
-*Predictive Foot Placement followed by Full Body IK, with the IK foot bones as effector targets.*
-
 ### Blueprint
 
-For custom setups, the **StepAhead** Blueprint library's **Update Predictive Foot Placement** takes, per foot, a state variable you keep, the component's **Get Next Step For Placement**, and the foot's step progress and planted curves. It returns a height and tilt offset; finish with **Clamp Foot Offset**, **Weight Foot Offset** (with **Get Tracing Weight**) and **Apply Foot Offset**.
+For custom setups, you can use these blueprint nodes to help you get the desired effect you want
 
-## Settings reference
+| Node | Use |
+|---|---|
+| Get Next Step For Placement | Traced landing ground, from the component |
+| Update Predictive Foot Placement | Takes a state variable you keep, the next step and the two curves. Returns height and tilt |
+| Clamp Foot Offset | Limits the offset |
+| Get Tracing Weight | Applied amount 0–1, from the component |
+| Weight Foot Offset | Scales the offset by the tracing weight |
+| Apply Foot Offset | Moves the target bone |
 
-The tables list the defaults; the screenshots show a configured character, so a few values differ.
+## Settings
 
 ### Next Step
 
-![Next Step settings: Feet, Only On Ground and Mesh](https://pastedog.github.io/StepAhead/images/predictivefootplacement-component-feet-details.jpg)
+![Next Step settings: Feet with Foot Bone and Target Bone per foot, Mesh and Only On Ground](https://pastedog.github.io/StepAhead/images/predictivefootplacement-component-nextstep-details.jpg)
 
 | Setting | Default | Meaning |
 |---|---|---|
-| Feet | — | The feet to place: **Foot Bone** (the baked foot) and **Target Bone** (the bone moved, e.g. `ik_foot_l`). Bone and curve names default to the bake's; **Ankle Height** (advanced) to the reference pose. |
-| Mesh | owner's first skeletal mesh | The mesh with the prediction bones. |
-| Only On Ground | on | Only place the feet while `IsMovingOnGround()` is true; override it for custom movement modes. |
+| Feet | — | **Foot Bone** baked foot, **Target Bone** moved IK bone. If left None follows the bake's naming, **Ankle Height** to the reference pose |
+| Mesh | finds the first skeletal mesh in Blueprint | Mesh with the prediction bones |
+| Only On Ground | on | Place only while `IsMovingOnGround()` |
 
 ### Tracing
 
@@ -195,32 +179,29 @@ The tables list the defaults; the screenshots show a configured character, so a 
 
 | Setting | Default | Meaning |
 |---|---|---|
-| Trace Settings → Trace Channel | Visibility | The channel the ground is traced on. |
-| Trace Settings → Trace Up / Trace Down | 50 / 75 cm | How far above and below each prediction to trace. |
-| Trace LODs | 3 entries | How to trace at each mesh LOD (below). |
-| Tracing Enabled | on | Off blends the feet back to the animation (**Set Tracing Enabled** at runtime). |
-| Only When Rendered | on | Only trace while the mesh was rendered recently. |
-| Facing Check | on, 15° / 10° | Ignores the predictions while the character is turning (off by more than **Max Angle**, back within **Resume Angle**). **Response**: **Hold Previous Step** or **Disable Tracing**. |
-| Trace LOD Override | -1 | Always use this Trace LODs entry; -1 = by mesh LOD. At runtime: **Set Trace LOD Override**. |
-| Tracing Blend In / Out Time | 0.25 s | How fast the feet blend in and out when tracing turns on or off. |
+| Trace Channel | Visibility | Which trace channel you want the traces to run on |
+| Trace Up / Down | 50 / 75 cm | Trace range above/below each step prediction location|
+| Tracing Enabled | on | Off blends to the animation |
+| Only When Rendered | on | Blends out/skip unseen meshes |
+| Facing Check | on, 15° / 10° | Off past **Max Angle**, back within **Resume Angle**. **Response** Hold Previous Step or Disable Tracing |
+| Trace LOD Override | -1 | Force a Trace LODs entry. -1 = by mesh LOD |
+| Tracing Blend In / Out Time | 0.25 s | Blend when tracing turns on or off |
 
 ![Facing Check settings: Enabled, Max Angle, Resume Angle, Response](https://pastedog.github.io/StepAhead/images/predictivefootplacement-component-facingcheck-details.jpg)
 
-**Trace LODs:** one entry per mesh LOD; later LODs use the last entry.
+**Trace LODs** one entry per mesh LOD, clamps to last.
 
 ![Three Trace LODs entries: Box, Line and Disabled](https://pastedog.github.io/StepAhead/images/predictivefootplacement-component-tracing-lod-details.jpg)
 
 | Setting | Meaning |
 |---|---|
-| Shape | **Box** (finds a stair's top at its edge), **Sphere** (highest ground around the point), **Line** (cheapest; can miss stair edges) or **Disabled** (no tracing; the feet blend to the animation). |
-| Trace Radius | Sphere radius or box half size. |
-| Retrace Radius | How far a prediction may move before it is traced again; 0 = every frame. |
-| Async Traces | Read the traces a frame later instead of blocking the game thread. |
-| Step Terrain | How the ground between steps is found: **Obstacle Search** (finds each obstacle and its top, up to **Max Searches** points; **Search Clearance**: how far above the step's line it searches), **Other Foot** (the other foot's plant; no traces), **Under Foot** (one trace per frame ahead of the foot, between **Under Foot Start** and **End** of the step), **Substeps** (**Substep Count** evenly spaced traces) or **None**. |
-| Check Reachable | Leave steps the Character Movement can't get onto to the animation. |
-| Check Path | Also sweep the capsule to each new step to find impassable walls in between (**Path Radius Scale**). |
-
-Defaults: **LOD 0** a 5 cm box, retraced every 15 cm, with Obstacle Search; **LOD 1** a line, retraced every 30 cm, with Other Foot; **LOD 2+** no tracing.
+| Shape | **Box** finds stair edges, **Sphere** highest ground around, **Line** cheapest, **Disabled** none |
+| Trace Radius | Sphere radius or box half size |
+| Retrace Radius | How far a prediction may move before retracing. 0 = every frame |
+| Async Traces | If you want the traces to be async |
+| Step Terrain | Predicts terrain between steps. **Obstacle Search** finds each obstacle top (**Max Searches**, **Search Clearance**). **Other Foot** the other foot's plant as the obstacle, no traces. **Under Foot** one trace per frame ahead (**Under Foot Start / End**). **Substeps** evenly spaced (**Substep Count**). **None** |
+| Check Reachable | Skip steps the movement can't reach (too low or too high) |
+| Check Path | Also sweep the capsule for walls (**Path Radius Scale**) |
 
 ### Foot Placement
 
@@ -228,14 +209,14 @@ Defaults: **LOD 0** a 5 cm box, retraced every 15 cm, with Obstacle Search; **LO
 
 | Setting | Default | Meaning |
 |---|---|---|
-| Apply Height | on | Move the target bones to the ground height. |
-| Apply Rotation | on | Tilt the target bones to the ground, up to **Max Align Angle** (30°). |
-| Blend Time | 0.4 s | How long sudden ground changes take to blend in; 0 = instantly. |
-| Foot Offset Limits | 50 / 50 cm | How far each foot may move down or up. |
-| Step Over Apex Range | 20 / 80 % | Where in the swing the step-over arc may peak. |
-| Step Over Max Raise | 2 | How much an obstacle near lift-off or landing may raise the arc, times its height. |
-| Pelvis Bone | None | A bone (e.g. `pelvis`) moved down by the lowest foot, so the legs can reach. |
-| Hold Step Progress | on | Step progress doesn't go back down until the foot is planted, so blends don't pull the foot back. |
+| Apply Height | on | Move targets to ground height |
+| Apply Rotation | on, 30° | Tilt to ground up to **Max Align Angle** |
+| Blend Time | 0.4 s | Blend for sudden ground changes. 0 = instant, uses inertialized blend for natural movement |
+| Foot Offset Limits | 50 / 50 cm | Max move down / up |
+| Step Over Apex Range | 20 / 80 % | Where the step-over arc may peak |
+| Step Over Max Raise | 2 | Max arc raise from obstacles near the ends, times their height |
+| Pelvis Bone | None | Moved down by the lowest foot |
+| Hold Step Progress | on | Progress never drops before planting (prevents issues with blending) |
 
 ### Terrain and Reachability
 
@@ -245,100 +226,97 @@ Defaults: **LOD 0** a 5 cm box, retraced every 15 cm, with Obstacle Search; **LO
 
 | Setting | Default | Meaning |
 |---|---|---|
-| Terrain Settings → Flat Angle | 3° | Ground tilted less than this counts as level. |
-| Terrain Settings → Stairs Angle Tolerance | 10° | A step this much steeper than the slope can be stairs. |
-| Terrain Settings → Min Stairs Height | 5 cm | The least height a step needs to count as stairs. |
-| Min Stair Tread Width | 60 cm | The narrowest tread the character can stand on, to count the steps on the way; 0 = off. |
-| Max Stair Steps Look Ahead | 2 | The most steps counted on the way to a step. |
+| Flat Angle | 3° | Below = level |
+| Stairs Angle Tolerance | 10° | Steeper than the slope by this = stairs |
+| Min Stairs Height | 5 cm | Min stair step height |
+| Min Stair Tread Width | 60 cm | Narrowest tread, to count steps on the way. 0 = off |
+| Max Stair Steps Look Ahead | 2 | Max steps counted |
 
-Reachability uses the Character Movement's **Max Step Height** and **Walkable Floor Angle**. Ground steeper than walkable keeps its height but counts as flat, so the foot isn't tilted onto a wall.
+Uses the movement's **Max Step Height** and **Walkable Floor Angle**. Unwalkable ground keeps its height but counts as flat.
 
-## Runtime functions
+## Functions
 
-On the **Predictive Foot Placement** component (category StepAhead):
+On the component, category StepAhead.
 
 | Function | Use |
 |---|---|
-| Set Tracing Enabled (Enabled, Blend) | Turn placement off and on, e.g. for cutscenes or while mounted; the feet blend to and from the animation. |
-| Set Trace LOD Override / Clear Trace LOD Override | Force a Trace LODs entry, e.g. a cheaper one for background characters. |
-| Reset Traces | Forget the reused traces after a teleport or level change. |
-| Set Mesh | Use another mesh. |
-| Get Terrain / Get Step Terrain | The current step: flat, slope or stairs, with height, distance and angles, e.g. to pick stair animations. |
-| Get Next Step / Get Next Steps | The traced ground under the predictions. |
-| Is Next Step Reachable / Get Next Step Reachability | Whether a foot's next step is reachable, and why not. |
-| Get Placement Target Height / Get Lowest Placement Target Height | The height each foot blends toward, e.g. for your own pelvis or camera. |
-| Get Tracing Weight | How much placement is applied (0..1). |
-| Is Off Ground, Is Facing Aligned, Get Facing Angle, Is Strafing | State of the last update. |
+| Set Tracing Enabled | Off and on with blend, e.g. cutscenes |
+| Set / Clear Trace LOD Override | Cheaper LOD for background characters, can be used if you want to control LODs yourself instead of using mesh LOD |
+| Reset Traces | After a teleport for example |
+| Set Mesh | Switch mesh |
+| Get Terrain / Get Step Terrain | Flat, slope or stairs with height and angles can be used to blend into matching animation |
+| Get Next Step / Get Next Steps | Traced ground under predictions |
+| Is Next Step Reachable / Get Next Step Reachability | Reachable and why not |
+| Get Placement Target Height / Get Lowest Placement Target Height | Target heights for pelvis or camera |
+| Get Tracing Weight | Applied amount 0–1 |
+| Is Off Ground, Is Facing Aligned, Get Facing Angle, Is Strafing | Last update state |
 
 ## Debugging
 
 ![In-game debug view of seven characters walking down slopes: traces, steps, terrain labels, the Foot curves graph and the shared trace stats panel](https://pastedog.github.io/StepAhead/images/stepahead-ingame-debug-example.jpg)
 
-*Seven characters walking down slopes: the traces (yellow; red: the previous trace, or no hit), terrain labels, the Curves graph for one character (left) and the TraceStats panel for all of them (top right): 2.5 ground traces per step.*
+*Seven characters on slopes at 2.5 traces per step.*
 
-Console commands (Debug and Development builds only):
+Console commands, Debug and Development builds.
 
-| Command | Shows |
+| `a.StepAhead.Debug.` | Shows |
 |---|---|
-| `a.StepAhead.Debug.All 1` | Next and previous steps, placement, root and traces. |
-| `a.StepAhead.Debug.NextStep 1` | The step each foot will land on (green). |
-| `a.StepAhead.Debug.PreviousStep 1` | The step each foot lifted off from (blue). |
-| `a.StepAhead.Debug.Placement 1` | The placed target bones (orange), with a trail (`a.StepAhead.Debug.TrailLength`). |
-| `a.StepAhead.Debug.Root 1` | The root bone (magenta) and the component (white). |
-| `a.StepAhead.Debug.Traces 1` | The ground traces (yellow; red: the previous trace, or no hit), hits and normals (cyan). |
-| `a.StepAhead.Debug.Terrain 1` | Each step's type (flat silver, slope green, stairs pink) with height and angles, the terrain in between (white) and the step-over arc (orange). |
-| `a.StepAhead.Debug.Reachability 1` | The capsule sweeps to each step (lavender, red where blocked). |
-| `a.StepAhead.Debug.TraceStats 1` | Queries per second and per step for all characters, and how many trace at which LOD. |
-| `a.StepAhead.Debug.Curves 1` | Planted (green), step progress (orange) and placed height per foot for the viewed character (`CurvesNext` / `CurvesPrev` to switch, `CurveSeconds` for the length). |
-| `a.StepAhead.Debug.LogJumps <cm>` | Logs placement updates whose height jumps by more than this, with their inputs. |
-| `a.StepAhead.Debug.TraceLODOverride <n>` | Force a Trace LODs entry on every character (-1 = off). |
-| `a.StepAhead.Debug.HoldStepProgress <0/1>` | Override Hold Step Progress on every character. |
+| `All 1` | Steps, placement, root and traces |
+| `NextStep 1` | Landing step, green |
+| `PreviousStep 1` | Lift-off step, blue |
+| `Placement 1` | Placed targets, orange, trail length `TrailLength` |
+| `Root 1` | Root magenta, component white |
+| `Traces 1` | Traces yellow, previous or missed red, normals cyan |
+| `Terrain 1` | Step type flat silver, slope green, stairs pink. Terrain white, arc orange |
+| `Reachability 1` | Capsule sweeps lavender, blocked red |
+| `TraceStats 1` | Queries per second and step, characters per LOD |
+| `Curves 1` | Planted green, progress orange, height per foot. `CurvesNext` / `CurvesPrev` / `CurveSeconds` |
+| `LogJumps <cm>` | Log height jumps above this |
+| `TraceLODOverride <n>` | Force a LOD everywhere. -1 = off |
+| `HoldStepProgress <0/1>` | Override Hold Step Progress |
 
-Use `slomo 0.2` to watch single steps. StepAhead logs to `LogStepAhead`.
+`slomo 0.2` shows single steps. Log category `LogStepAhead`.
 
 ## Performance
 
 ### Few traces
 
-Reactive foot IK traces under every foot every frame. StepAhead traces where each foot will land and keeps the result:
+- A trace is reused until its point moves past **Retrace Radius**. With matched speed the landing spot stays put, so a swing rarely retraces and a plant traces once
+- Obstacle Search runs once per step, Other Foot traces nothing
+- Reachability runs once per new trace
+- Unseen or distant characters trace nothing
 
-- **A trace is reused until its point moves** more than **Retrace Radius** (15 cm at LOD 0, 30 cm at LOD 1). With the animation matched to the movement speed, the landing spot stays put while the foot swings toward it, so a swinging foot is retraced only when the animation changes course, and a planted foot is usually traced once.
-- **The terrain in between is cheap:** Obstacle Search runs once per step (one trace on clear ground, a few per obstacle); Other Foot traces nothing.
-- **Reachability queries run once per new trace**, not every frame.
-- **Characters you can't see trace nothing:** not rendered recently or at a distant LOD. Once blended out, their update only checks whether to trace again.
+`TraceStats` shows your level's numbers.
 
-`a.StepAhead.Debug.TraceStats 1` shows the numbers in your own level.
+### Threads
 
-### Threads and profiling
-
-- Traces are asynchronous by default.
-- Placement runs on the animation worker threads and reads the component's results without copying them.
-- Dedicated servers don't trace (foot placement is cosmetic and isn't replicated).
-- Unreal Insights (`-trace=cpu`) shows each part under `UPredictiveFootPlacementComponent::`, `FNextStepSnapshot::UpdatePlacement` and the node names.
+- Async traces by default
+- Placement runs on animation worker threads without copying results
+- Dedicated servers don't trace
+- Insights `-trace=cpu` scopes under `UPredictiveFootPlacementComponent::` and `FNextStepSnapshot::UpdatePlacement`
 
 ## Troubleshooting
 
-**The feet don't move.** Check that the mesh has the `nextstep_*` bones, the playing animations have the `Planted_*` / `StepProgress_*` curves, and the names in **Feet** match. `a.StepAhead.Debug.NextStep` shows no markers without prediction data.
+**Feet don't move** check the mesh has `nextstep_*` bones, animations have the curves and **Feet** names match. `NextStep` draws nothing without data.
 
-**The prediction bones slide away from their spot in the world.** The animation's speed doesn't match the character's in-game speed, so the baked landing spots move with the character instead of staying put. This also costs extra traces, since a moving prediction is retraced. Use root motion or distance matching, or match the animation's play rate to the movement speed. With **Speed Warping**, make sure the prediction bones are warped along with the feet. `a.StepAhead.Debug.NextStep` shows the predictions.
+**Predictions slide** animation speed doesn't match movement speed, which also costs traces. Use root motion, distance matching or matched play rate. With **Speed Warping** warp the prediction bones too.
 
-**A foot jumps once per cycle.** The loop was baked with **Loop** off; see [Looping animations](#looping-animations).
+**Foot jumps once per cycle** baked with [Loop](#looping-animations) off.
 
-**The traces work, but the legs don't follow.** Put the node before your leg IK, with the **Target Bones** as the IK targets.
+**Traces work, legs don't** node must come before leg IK with **Target Bones** as IK targets.
 
-**In a Control Rig, every foot stays planted.** Import the curves into the rig (see [Control Rig unit](#control-rig-unit)).
+**Control Rig feet stay planted** [import the curves](#control-rig-unit).
 
-**A foot doesn't step onto a ledge.** The step is probably unreachable; check `a.StepAhead.Debug.Reachability` or the movement's **Max Step Height**.
+**Foot skips a ledge** probably unreachable. Check `Reachability` or **Max Step Height**.
 
-**The feet go back to the animation while turning sharply.** That's the Facing Check: raise **Max Angle**, or turn it off if your character turns instantly.
+**Feet revert while turning** Facing Check. Raise **Max Angle** or turn it off.
 
-**The feet drop while jumping or in custom movement modes.** That's **Only On Ground**; for a custom ground mode, override `IsMovingOnGround()`.
+**Feet drop in custom movement modes** override `IsMovingOnGround()`.
 
-**After a teleport the feet blend from the old spot.** Call **Reset Traces**.
+**Feet blend from the old spot after a teleport** call **Reset Traces**.
 
 ## Limitations
 
-- **Baked locomotion only.** Un-baked animations get no placement.
-- **Blending a run straight into an idle** (without a stop animation) can look abrupt on stairs.
-- **Moving ground is followed, not predicted:** a platform moving fast between traces can be a frame behind.
-- **Windows only** for now.
+- Baked locomotion only
+- Transition blending between animations can look abrupt on stairs/steps/slopes
+- Moving platforms are followed, not predicted, and can lag a frame behind when fast
