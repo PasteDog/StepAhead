@@ -1,0 +1,74 @@
+<!-- Contents sidebar: built from the page's h2 / h3, highlights the section in view. Styles in assets/css/style.scss (.toc). -->
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var content = document.querySelector(".main-content");
+  if (!content) return;
+  var headings = Array.prototype.slice.call(content.querySelectorAll("h2[id], h3[id]"));
+  if (headings.length < 3) return;
+
+  var nav = document.createElement("nav");
+  nav.className = "toc";
+  nav.setAttribute("aria-label", "Contents");
+  var top = document.createElement("a");
+  top.className = "toc-title";
+  top.href = "#";
+  top.textContent = document.querySelector(".project-name") ? document.querySelector(".project-name").textContent : document.title;
+  nav.appendChild(top);
+
+  var list = document.createElement("ul");
+  var links = [];
+  var parentOf = [];
+  var lastH2 = -1;
+  headings.forEach(function (h, i) {
+    var item = document.createElement("li");
+    item.className = "toc-" + h.tagName.toLowerCase();
+    var a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent;
+    item.appendChild(a);
+    list.appendChild(item);
+    links.push(a);
+    if (h.tagName === "H2") lastH2 = i;
+    parentOf.push(h.tagName === "H3" ? lastH2 : -1);
+  });
+  nav.appendChild(list);
+  document.body.appendChild(nav);
+  document.body.classList.add("has-toc");
+
+  // The guide's own one-line contents is redundant next to the sidebar.
+  Array.prototype.forEach.call(content.querySelectorAll("p"), function (p) {
+    var anchors = p.querySelectorAll("a");
+    if (anchors.length >= 5 && Array.prototype.every.call(anchors, function (a) { return a.getAttribute("href").charAt(0) === "#"; })) {
+      p.classList.add("inline-toc");
+    }
+  });
+
+  var current = -2;
+  function update() {
+    var active = -1;
+    for (var i = 0; i < headings.length; i++) {
+      if (headings[i].getBoundingClientRect().top <= 90) active = i; else break;
+    }
+    if (active === current) return;
+    current = active;
+    links.forEach(function (a, i) {
+      a.classList.toggle("active", i === active);
+      a.classList.toggle("active-parent", active >= 0 && i === parentOf[active]);
+    });
+    if (active >= 0) {
+      var link = links[active];
+      var linkTop = link.offsetTop, linkBottom = linkTop + link.offsetHeight;
+      if (linkTop < nav.scrollTop + 40) nav.scrollTop = linkTop - 40;
+      else if (linkBottom > nav.scrollTop + nav.clientHeight - 40) nav.scrollTop = linkBottom - nav.clientHeight + 40;
+    }
+  }
+  var pending = false;
+  window.addEventListener("scroll", function () {
+    if (pending) return;
+    pending = true;
+    window.requestAnimationFrame(function () { pending = false; update(); });
+  }, { passive: true });
+  window.addEventListener("resize", update);
+  update();
+});
+</script>

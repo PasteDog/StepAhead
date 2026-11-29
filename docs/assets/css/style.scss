@@ -101,3 +101,89 @@ a {
 .site-footer-credits {
   color: $muted;
 }
+
+// Contents sidebar (built by _includes/head-custom.html), wide screens only.
+
+$toc-width: 16rem;
+
+.toc {
+  display: none;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+.main-content h2[id],
+.main-content h3[id] {
+  scroll-margin-top: 1rem;
+}
+
+@media screen and (min-width: 70em) {
+  body.has-toc {
+    padding-left: $toc-width;
+  }
+
+  body.has-toc .inline-toc {
+    display: none;
+  }
+
+  .toc {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: $toc-width;
+    overflow-y: auto;
+    padding: 1.5rem 0 2rem;
+    background-color: $surface;
+    border-right: 1px solid $border;
+    font-size: 0.9rem;
+    line-height: 1.4;
+
+    a {
+      display: block;
+      color: $muted;
+      text-decoration: none;
+      border-left: 3px solid transparent;
+
+      &:hover {
+        color: $text-strong;
+      }
+    }
+
+    .toc-title {
+      padding: 0 1.25rem 1rem;
+      color: $heading;
+      font-weight: bold;
+      font-size: 1rem;
+    }
+
+    ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .toc-h2 a {
+      padding: 0.3rem 1.25rem 0.3rem calc(1.25rem - 3px);
+      margin-top: 0.4rem;
+      color: $text;
+    }
+
+    .toc-h3 a {
+      padding: 0.2rem 1.25rem 0.2rem calc(2.25rem - 3px);
+    }
+
+    a.active-parent {
+      color: $text-strong;
+    }
+
+    a.active {
+      color: $heading;
+      border-left-color: $heading;
+      background-color: rgba(79, 207, 159, 0.08);
+    }
+  }
+}
