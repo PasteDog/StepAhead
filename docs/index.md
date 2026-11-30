@@ -14,7 +14,7 @@ title: StepAhead User Guide
 
 Most foot IK reacts to the ground under the foot. StepAhead bakes where each foot lands next into your animations and moves the swinging foot onto that ground as it steps, so on stairs, slopes and ledges the foot rises or drops in time instead of snapping at contact.
 
-Unreal Engine 5.4 and 5.8, Windows.
+Unreal Engine 5.4 and 5.8, Windows and Linux.
 
 - **Three step setup**
 	- bake the animations 
